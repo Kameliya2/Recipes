@@ -1,0 +1,15 @@
+{
+  "name": "Мои рецепты",
+  "short_name": "Рецепты",
+  "start_url": "./recipes.html",
+  "display": "standalone",
+  "background_color": "#FFF8EF",
+  "theme_color": "#FF9F1C",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мои рецепты</title>
+<meta name="theme-color" content="#FF9F1C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Рецепты">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root { --accent:#FF9F1C; --bg:#FFF8EF; --card:#FFFFFF; --text:#33302B; --muted:#8A8578; --ok:#4CAF50; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:-apple-system,system-ui,Arial,sans-serif; background:var(--bg); color:var(--text); padding:16px; max-width:640px; margin:0 auto; padding-bottom:40px; }
+h1 { font-size:1.5em; margin-bottom:4px; }
+p.sub { color:var(--muted); font-size:.9em; margin-bottom:16px; }
+.tabs { display:flex; gap:8px; margin-bottom:16px; }
+.tabs button { flex:1; padding:10px 4px; border:none; border-radius:12px; background:#EEE9DD; font-size:.9em; cursor:pointer; }
+.tabs button.active { background:var(--accent); color:#fff; font-weight:600; }
+input[type=search], input[type=text] { width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid #E3DCCB; font-size:1em; background:#fff; margin-bottom:12px; }
+.card { background:var(--card); border-radius:16px; padding:14px 16px; margin-bottom:12px; box-shadow:0 1px 4px rgba(60,40,0,.08); }
+.card h3 { font-size:1.05em; margin-bottom:2px; }
+.badge { display:inline-block; font-size:.72em; padding:2px 8px; border-radius:8px; background:#F2EAD8; color:#8A6A1C; margin-bottom:6px; }
+.muted { color:var(--muted); font-size:.85em; }
+.btn { display:inline-block; border:none; border-radius:10px; padding:9px 14px; background:var(--accent); color:#fff; font-size:.9em; cursor:pointer; margin-top:8px; }
+.btn.gray { background:#E3DCCB; color:var(--text); }
+.details { margin-top:10px; display:none; border-top:1px dashed #E3DCCB; padding-top:10px; }
+.details.open { display:block; }
+ul.ing { list-style:none; margin:6px 0 10px; }
+ul.ing li { padding:5px 0; border-bottom:1px solid #F4EFE3; display:flex; gap:8px; align-items:center; font-size:.92em; }
+ol.steps { margin:8px 0 0 18px; font-size:.92em; line-height:1.55; }
+.ing label { display:flex; gap:8px; align-items:center; }
+.prod-grid { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.prod-grid label { background:#fff; border:1.5px solid #E3DCCB; border-radius:999px; padding:7px 13px; font-size:.88em; cursor:pointer; user-select:none; }
+.prod-grid label.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.prod-grid input { display:none; }
+.match { font-size:.8em; color:var(--ok); font-weight:600; }
+.missing { font-size:.82em; color:var(--muted); }
+.pill { display:inline-block; background:#EAF6EA; color:#2E7D32; border-radius:8px; padding:2px 8px; font-size:.75em; margin:2px 4px 2px 0; }
+.copyok { color:var(--ok); font-size:.85em; margin-left:8px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.chips button { border:1.5px solid #E3DCCB; background:#fff; border-radius:999px; padding:6px 12px; font-size:.82em; cursor:pointer; }
+.meal { background:var(--card); border-radius:16px; padding:14px; margin-bottom:12px; box-shadow:0 1px 4px rgba(60,40,0,.08); }
+.meal img { width:80px; height:80px; border-radius:12px; object-fit:cover; float:right; margin-left:10px; }
+.meal a { color:#B26A00; }
+.online-note { font-size:.85em; color:var(--muted); margin-bottom:10px; }
+</style>
+</head>
+<body>
+<h1>🍳 Мои рецепты</h1>
+<p class="sub">14 рецептов + онлайн-поиск. Работает офлайн.</p>
+
+<div class="tabs">
+  <button id="tab1" class="active" onclick="showTab(1)">Все рецепты</button>
+  <button id="tab2" onclick="showTab(2)">По продуктам дома</button>
+  <button id="tab3" onclick="showTab(3)">Онлайн-поиск</button>
+</div>
+
+<div id="pane1">
+  <input type="search" id="q" placeholder="Найти блюдо… (борщ, драники…)" oninput="renderAll()">
+  <div id="list1"></div>
+</div>
+
+<div id="pane2" style="display:none">
+  <p class="online-note">Отметьте продукты, которые есть дома — рецепты пересортируются по совпадению.</p>
+  <div class="prod-grid" id="prodgrid"></div>
+  <div id="list2"></div>
+</div>
+
+<div id="pane3" style="display:none">
+  <p class="online-note">Открытая база TheMealDB (~300 рецептов). Русские запросы переводятся автоматически, рецепты — на английском.</p>
+  <input type="text" id="oq" placeholder="Например: pasta, chicken, pancake…">
+  <div class="chips">
+    <button onclick="quick('pasta')">pasta</button>
+    <button onclick="quick('chicken')">chicken</button>
+    <button onclick="quick('pancake')">pancake</button>
+    <button onclick="quick('seafood')">seafood</button>
+    <button onclick="quick('cake')">cake</button>
+  </div>
+  <div id="ores"></div>
+</div>
+
+<script>
+var DICT = {
+  "борщ":"soup","щи":"cabbage soup","суп":"soup","салат":"salad","оливье":"salad",
+  "блины":"pancake","блинчики":"pancake","панкейки":"pancake","оладьи":"pancake",
+  "паста":"pasta","макароны":"pasta","карбонара":"spaghetti","курица":"chicken",
+  "куриное":"chicken","мясо":"beef","говядина":"beef","свинина":"pork",
+  "рыба":"fish","креветки":"seafood","мидии":"seafood","рис":"rice","плов":"rice",
+  "картошка":"potato","картофель":"potato","торт":"cake","пирог":"pie",
+  "кекс":"muffin","пицца":"pizza","хлеб":"bread","яичница":"omelette",
+  "омлет":"omelette","суп-пюре":"soup","морепродукты":"seafood","выпечка":"bread",
+  "сырники":"pancake","драники":"potato pancake","гречка":"porridge"
+};
+
+var RECIPES = [
+{name:"Борщ", cat:"Первые блюда",
+ ing:[["Свёкла","2 шт."],["Капуста белокочанная","300 г"],["Картофель","3 шт."],["Морковь","1 шт."],["Лук","1 шт."],["Говядина на кости","500 г"],["Томатная паста","2 ст. л."],["Чеснок","2 зубчика"],["Сметана","по вкусу"],["Соль, перец","по вкусу"]],
+ steps:["Отварить бульон из говядины (1,5–2 часа), снять пену.","Картофель нарезать кубиками и опустить в бульон.","Обжарить лук и морковь, добавить свёклу и томатную пасту, тушить 10 минут.","Добавить заправку в суп, варить 10 минут.","За 5 минут до конца всыпать нашинкованную капусту и чеснок.","Настояться под крышкой 20 минут. Подавать со сметаной."]},
+{name:"Щи из свежей капусты", cat:"Первые блюда",
+ ing:[["Капуста белокочанная","300 г"],["Картофель","3 шт."],["Морковь","1 шт."],["Лук","1 шт."],["Курица","400 г"],["Соль, перец","по вкусу"],["Зелень","по вкусу"]],
+ steps:["Сварить бульон из курицы 40 минут.","Добавить картофель кубиками, варить 10 минут.","Обжарить лук с морковью, отправить в суп.","Всыпать капусту, варить ещё 10 минут.","Посолить, поперчить, дать настояться. Подавать со сметаной."]},
+{name:"Куриный суп с лапшой", cat:"Первые блюда",
+ ing:[["Курица","400 г"],["Лапша","100 г"],["Морковь","1 шт."],["Лук","1 шт."],["Картофель","2 шт."],["Соль, перец","по вкусу"],["Зелень","по вкусу"]],
+ steps:["Отварить курицу 40 минут, вынуть и нарезать.","В бульон опустить картофель и морковь.","Обжарить лук до золотистого цвета, добавить в суп.","Вернуть курицу, всыпать лапшу, варить 7–10 минут.","Добавить зелень и дать настояться 10 минут."]},
+{name:"Оливье", cat:"Салаты",
+ ing:[["Картофель","4 шт."],["Морковь","2 шт."],["Яйца","4 шт."],["Колбаса варёная","300 г"],["Огурцы солёные","3 шт."],["Горошек консервированный","1 банка"],["Майонез","по вкусу"]],
+ steps:["Отварить картофель, морковь и яйца, остудить.","Нарезать все ингредиенты мелким кубиком.","Добавить горошек без рассола.","Заправить майонезом, посолить, перемешать.","Дать настояться в холодильнике 1–2 часа."]},
+{name:"Греческий салат", cat:"Салаты",
+ ing:[["Помидоры","3 шт."],["Огурцы","2 шт."],["Перец болгарский","1 шт."],["Сыр фета","200 г"],["Маслины","100 г"],["Лук красный","1 шт."],["Оливковое масло","3 ст. л."],["Лимон","1/2 шт."],["Орегано","щепотка"]],
+ steps:["Нарезать помидоры, огурцы и перец крупными кусками.","Добавить лук полукольцами и маслины.","Сверху положить фету крупным куском.","Полить маслом с соком лимона, посыпать орегано. Перемешать перед подачей."]},
+{name:"Сырники", cat:"Завтраки",
+ ing:[["Творог","500 г"],["Яйца","2 шт."],["Мука","3 ст. л."],["Сахар","2 ст. л."],["Ванилин","щепотка"],["Растительное масло","для жарки"],["Сметана","по вкусу"]],
+ steps:["Растереть творог с яйцами и сахаром.","Вмешать муку до мягкой липкой массы.","Сформировать шарики, обвалять в муке, приплюснуть.","Жарить на среднем огне по 3 минуты с каждой стороны до румяности.","Подавать со сметаной или вареньем."]},
+{name:"Омлет с овощами", cat:"Завтраки",
+ ing:[["Яйца","3 шт."],["Молоко","50 мл"],["Помидор","1 шт."],["Перец болгарский","1/2 шт."],["Сыр","50 г"],["Сливочное масло","10 г"],["Соль","по вкусу"]],
+ steps:["Взбить яйца с молоком и солью.","Обжарить овощи на масле 3–4 минуты.","Залить яичной смесью, посыпать тёртым сыром.","Накрыть крышкой и держать на слабом огне 5–7 минут."]},
+{name:"Овсянка с бананом", cat:"Завтраки",
+ ing:[["Овсяные хлопья","1 стакан"],["Молоко","2 стакана"],["Банан","1 шт."],["Мёд","1 ст. л."],["Орехи","по вкусу"]],
+ steps:["Молоко довести до кипения.","Всыпать хлопья, варить на слабом огне 7–10 минут, помешивая.","Нарезать банан, добавить в кашу.","Полить мёдом и посыпать орехами."]},
+{name:"Паста карбонара", cat:"Основные блюда",
+ ing:[["Спагетти","400 г"],["Бекон или панчетта","200 г"],["Яйца","4 шт."],["Сыр пармезан","80 г"],["Чеснок","2 зубчика"],["Перец чёрный","по вкусу"],["Соль","по вкусу"]],
+ steps:["Отварить спагетти в подсоленной воде до состояния аль денте.","Обжарить бекон с чесноком до хруста.","Взбить желтки с тёртым пармезаном и перцем.","Смешать горячую пасту с беконом, снять с огня и ввести яичную смесь, помешивая.","Подавать сразу, посыпав сыром."]},
+{name:"Плов с курицей", cat:"Основные блюда",
+ ing:[["Рис","400 г"],["Курица","500 г"],["Морковь","2 шт."],["Лук","2 шт."],["Чеснок","4 зубчика"],["Растительное масло","5 ст. л."],["Зира","1 ч. л."],["Соль","по вкусу"]],
+ steps:["Обжарить курицу до румяности.","Добавить лук и морковь соломкой, тушить 10 минут.","Всыпать зиру и соль, влить 600 мл кипятка.","Засыпать рис ровным слоем, не перемешивая, воткнуть зубчики чеснока.","Готовить под крышкой на слабом огне 20–25 минут.","Дать настояться 15 минут, перемешать перед подачей."]},
+{name:"Драники", cat:"Основные блюда",
+ ing:[["Картофель","600 г"],["Лук","1 шт."],["Яйца","1 шт."],["Мука","1 ст. л."],["Растительное масло","для жарки"],["Соль","по вкусу"],["Сметана","по вкусу"]],
+ steps:["Натереть картофель и лук на мелкой тёрке.","Отжать сок: он стечёт в миску — осевший на дне крахмал вернуть в массу (это лучшая связка).","Добавить яйцо, муку и соль непосредственно перед жаркой, иначе масса потемнеет.","Выкладывать ложкой на разогретую сковороду с маслом.","Жарить по 2–3 минуты с одной стороны и 2 минуты с другой до золотистой корочки.","Подавать горячими со сметаной."]},
+{name:"Гречка с грибами", cat:"Основные блюда",
+ ing:[["Гречка","1 стакан"],["Грибы","300 г"],["Лук","1 шт."],["Сливочное масло","30 г"],["Сметана","2 ст. л."],["Соль","по вкусу"]],
+ steps:["Промыть гречку, залить 2 стаканами воды, варить 15 минут под крышкой.","Обжарить грибы с луком до выпаривания жидкости.","Добавить сметану, прогреть 3 минуты.","Смешать с готовой гречкой, добавить масло, накрыть на 5 минут."]},
+{name:"Шоколадный фондан", cat:"Десерты",
+ ing:[["Шоколад тёмный","200 г"],["Сливочное масло","100 г"],["Яйца","3 шт."],["Сахар","100 г"],["Мука","60 г"],["Соль","щепотка"]],
+ steps:["Растопить шоколад с маслом на водяной бане.","Взбить яйца с сахаром до лёгкой пены.","Соединить массу, вмешать муку и соль.","Разлить по смазанным формочкам, выпекать 10–12 минут при 180 °C.","Края должны схватиться, середина остаться жидкой. Подавать с мороженым."]},
+{name:"Блины", cat:"Десерты",
+ ing:[["Молоко","500 мл"],["Яйца","2 шт."],["Мука","1,5 стакана"],["Сахар","2 ст. л."],["Растительное масло","3 ст. л."],["Соль","щепотка"]],
+ steps:["Взбить яйца с сахаром и солью.","Влить половину молока, всыпать муку, размешать до гладкости.","Добавить оставшееся молоко и масло, дать тесту отдохнуть 20 минут.","Выпекать тонкие блины на горячей сковороде по 1–2 минуты с каждой стороны."]}
+];
+
+var KEY = "rec_products_v1";
+var stock = {};
+try { stock = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e) { stock = {}; }
+
+function allProducts() {
+  var set = {};
+  RECIPES.forEach(function(r){ r.ing.forEach(function(p){ set[p[0]] = true; }); });
+  return Object.keys(set).sort(function(a,b){ return a.localeCompare(b,"ru"); });
+}
+
+function showTab(n) {
+  for (var i=1; i<=3; i++) {
+    document.getElementById("pane"+i).style.display = (i===n) ? "" : "none";
+    document.getElementById("tab"+i).className = (i===n) ? "active" : "";
+  }
+  if (n===1) renderAll();
+  if (n===2) renderProducts();
+}
+
+function esc(s) { return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function recipeDetails(r, id) {
+  var h = '<ol class="steps">';
+  r.steps.forEach(function(s){ h += "<li>" + esc(s) + "</li>"; });
+  h += "</ol><ul class=\"ing\">";
+  r.ing.forEach(function(p, idx) {
+    var cid = "ing_" + id + "_" + idx;
+    var on = stock[p[0]] ? " checked" : "";
+    h += "<li><label><input type=\"checkbox\"" + on + " onchange=\"toggleStock('" + esc(p[0]).replace(/'/g,"&#39;") + "',this.checked)\" data-ing=\"" + esc(p[0]).replace(/'/g,"&#39;") + "\"> " + esc(p[0]) + (p[1] ? " — " + esc(p[1]) : "") + "</label></li>";
+  });
+  h += "</ul>";
+  h += "<button class=\"btn\" onclick=\"toggleDetails('d" + id + "',this)\">Свернуть</button> ";
+  h += "<button class=\"btn gray\" onclick=\"buildShopping('" + id + "',this)\">🛒 Список покупок</button> ";
+  h += "<button class=\"btn gray\" onclick=\"copyMissing('" + id + "',this)\">📋 Скопировать</button><span id=\"copied" + id + "\" class=\"copyok\"></span>";
+  h += "<div id=\"d" + id + "\"></div>";
+  return h;
+}
+
+function cardHtml(r, id) {
+  var missing = r.ing.filter(function(p){ return !stock[p[0]]; });
+  var pct = Math.round(100 * (r.ing.length - missing.length) / r.ing.length);
+  var mh = "";
+  if (missing.length) {
+    mh = "<div class=\"missing\">Не хватает: ";
+    missing.forEach(function(p){ mh += "<span class=\"pill\">" + esc(p[0]) + "</span>"; });
+    mh += "</div>";
+  } else {
+    mh = "<div class=\"match\">Все продукты в наличии! 🎉</div>";
+  }
+  return "<div class=\"card\"><h3>" + esc(r.name) + "</h3><span class=\"badge\">" + esc(r.cat) + "</span>" + mh +
+    (id !== null ? "<div class=\"match\">Совпадение: " + pct + "%</div>" : "") +
+    "<button class=\"btn gray\" onclick=\"toggleDetails('c" + id + "',this)\">Рецепт и продукты</button>" +
+    "<div class=\"details\" id=\"c" + id + "\">" + recipeDetails(r, id) + "</div></div>";
+}
+
+function toggleDetails(id, btn) {
+  var el = document.getElementById(id);
+  var open = el.classList.toggle("open");
+  btn.textContent = open ? "Свернуть" : "Рецепт и продукты";
+}
+
+function toggleStock(name, val) {
+  if (val) stock[name] = true; else delete stock[name];
+  localStorage.setItem(KEY, JSON.stringify(stock));
+}
+
+function buildShopping(id, btn) {
+  var r = RECIPES[+id];
+  var missing = r.ing.filter(function(p){ return !stock[p[0]]; });
+  var el = document.getElementById("d" + id);
+  if (!missing.length) { el.innerHTML = "<p style=\"margin-top:10px\" class=\"match\">Всё уже есть дома!</p>"; return; }
+  var h = "<div class=\"card\" style=\"margin-top:10px;background:#FFFDF6\"><b>🛒 Список покупок — " + esc(r.name) + "</b><ul class=\"ing\">";
+  missing.forEach(function(p){ h += "<li>☐ " + esc(p[0]) + (p[1] ? " — " + esc(p[1]) : "") + "</li>"; });
+  h += "</ul></div>";
+  el.innerHTML = h;
+}
+
+function missingText(r) {
+  var missing = r.ing.filter(function(p){ return !stock[p[0]]; });
+  if (!missing.length) return r.name + " — всё есть!";
+  return r.name + ", купить: " + missing.map(function(p){ return p[0] + (p[1] ? " (" + p[1] + ")" : ""); }).join(", ");
+}
+
+function copyMissing(id, btn) {
+  var r = RECIPES[+id];
+  var text = missingText(r);
+  navigator.clipboard.writeText(text).then(function(){
+    document.getElementById("copied"+id).textContent = "Скопировано ✓";
+  }, function(){
+    var ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+    document.getElementById("copied"+id).textContent = "Скопировано ✓";
+  });
+}
+
+function renderAll() {
+  var q = document.getElementById("q").value.trim().toLowerCase();
+  var out = RECIPES.map(function(r,i){ return {r:r, i:i}; }).filter(function(o){
+    return !q || o.r.name.toLowerCase().indexOf(q) >= 0 || o.r.cat.toLowerCase().indexOf(q) >= 0;
+  });
+  var h = out.map(function(o){ return cardHtml(o.r, o.i); }).join("");
+  document.getElementById("list1").innerHTML = h || "<p class=\"muted\">Ничего не найдено. Попробуйте другое название.</p>";
+}
+
+function renderProducts() {
+  var prods = allProducts();
+  var g = document.getElementById("prodgrid");
+  if (!g.dataset.built) {
+    g.innerHTML = prods.map(function(p){
+      var safe = esc(p).replace(/'/g,"&#39;");
+      return "<label data-p=\"" + safe + "\"><input type=\"checkbox\"" + (stock[p] ? " checked" : "") + " onchange=\"toggleStock('" + safe + "',this.checked)\"> " + safe + "</label>";
+    }).join("");
+    g.dataset.built = "1";
+    g.querySelectorAll("input").forEach(function(inp){
+      inp.addEventListener("change", function(){
+        var lab = inp.closest("label");
+        if (inp.checked) lab.classList.add("on"); else lab.classList.remove("on");
+        renderList2();
+      });
+    });
+  }
+  g.querySelectorAll("input").forEach(function(inp){
+    var lab = inp.closest("label");
+    if (inp.checked) lab.classList.add("on"); else lab.classList.remove("on");
+  });
+  renderList2();
+}
+
+function renderList2() {
+  var scored = RECIPES.map(function(r,i){
+    var have = r.ing.filter(function(p){ return stock[p[0]]; }).length;
+    return {r:r, i:i, pct: Math.round(100*have/r.ing.length)};
+  }).sort(function(a,b){ return b.pct - a.pct; });
+  document.getElementById("list2").innerHTML = scored.map(function(o){ return cardHtml(o.r, o.i); }).join("");
+}
+
+function quick(t) {
+  document.getElementById("oq").value = t;
+  doSearch();
+}
+
+function translateQ(q) {
+  if (!/[а-яё]/i.test(q)) return q;
+  var words = q.toLowerCase().replace(/,/g," ").split(/\s+/).filter(Boolean);
+  var out = words.map(function(w){ return DICT[w] || w; });
+  return out.join(" ");
+}
+
+function doSearch() {
+  var raw = document.getElementById("oq").value.trim();
+  if (!raw) return;
+  var q = translateQ(raw);
+  var res = document.getElementById("ores");
+  res.innerHTML = "<p class=\"muted\">Ищем «" + esc(raw) + "»" + (q !== raw ? " → " + esc(q) : "") + "…</p>";
+  fetch("https://www.themealdb.com/api/json/v1/1/search.php?s=" + encodeURIComponent(q))
+    .then(function(r){ return r.json(); })
+    .then(function(data) {
+      if (!data.meals) { res.innerHTML = "<p class=\"muted\">Ничего не нашлось в онлайн-базе. Попробуйте другое слово — например, one из кнопок выше.</p>"; return; }
+      res.innerHTML = "<p class=\"muted\">Найдено рецептов: " + data.meals.length + "</p>" + data.meals.map(function(m) {
+        var ing = "";
+        for (var i=1; i<=20; i++) {
+          var v = m["strIngredient"+i], u = m["strMeasure"+i];
+          if (v && v.trim()) ing += "<li>☐ " + esc(v) + (u ? " — " + esc(u) : "") + "</li>";
+        }
+        return "<div class=\"meal\"><img src=\"" + esc(m.strMealThumb) + "\" alt=\"\"><b>" + esc(m.strMeal) + "</b>" +
+          "<p class=\"muted\">" + esc(m.strArea || "") + " · " + esc(m.strCategory || "") + "</p>" +
+          "<div style=\"clear:both;padding-top:8px;font-size:.92em\">" + esc(m.strInstructions).replace(/\r\n/g,"<br>") + "</div>" +
+          "<ul class=\"ing\" style=\"margin-top:8px\">" + ing + "</ul>" +
+          "<a href=\"" + esc(m.strSource || m.strYoutube) + "\" target=\"_blank\">Источник ↗</a></div>";
+      }).join("");
+    })
+    .catch(function() {
+      res.innerHTML = "<p class=\"muted\">Нет соединения с интернетом. Офлайн-база (вкладки «Все рецепты» и «По продуктам дома») продолжает работать.</p>";
+    });
+}
+
+document.getElementById("oq").addEventListener("keydown", function(e){ if (e.key === "Enter") doSearch(); });
+
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+
+renderAll();
+</script>
+</body>
+</html>
